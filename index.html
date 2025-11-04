@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Open Multiple Tabs</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;margin:28px;background:#f7fafc}
+    .card{background:#fff;padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(20,20,40,0.06);max-width:760px;margin:auto}
+    label{display:block;margin-top:12px;font-weight:600}
+    input,textarea,select{width:100%;padding:10px;margin-top:6px;border-radius:8px;border:1px solid #e2e8f0}
+    .row{display:flex;gap:12px}
+    .row > *{flex:1}
+    button{margin-top:14px;padding:10px 14px;border-radius:10px;border:0;background:#1f6feb;color:#fff;font-weight:700;cursor:pointer}
+    .note{font-size:13px;color:#475569;margin-top:10px}
+    .small{font-size:13px;color:#6b7280}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Open Multiple Tabs — Simple single-file page</h2>
+    <p class="small">Yahan aap ek URL ya multiple URLs de sakte hain. Browser popup-blockers ke kaaran bahut saare tabs open nahi ho sakte — isliye button click se directly kholna zaruri hai.</p>
+
+    <label for="singleUrl">Ek URL (example: https://www.youtube.com/watch?v=abcd)</label>
+    <input id="singleUrl" placeholder="Paste a single URL here" />
+
+    <label for="listUrls">Ya multiple URLs (har line par ek URL) — agar aap multiple denge to count field ignore ho jayega</label>
+    <textarea id="listUrls" rows="5" placeholder="https://youtu.be/abc\nhttps://youtu.be/def"></textarea>
+
+    <div class="row">
+      <div>
+        <label for="count">Kitne tabs kholne hain (single URL ko repeat karega)</label>
+        <input id="count" type="number" min="1" value="3" />
+      </div>
+      <div>
+        <label for="delay">Delay between opens (milliseconds) — recommended 0-200</label>
+        <input id="delay" type="number" min="0" value="120" />
+      </div>
+    </div>
+
+    <label for="useNewWindow"><input id="useNewWindow" type="checkbox" checked /> Har tab nayi window/tab mein khole (recommended)</label>
+
+    <button id="openBtn">Open Tabs</button>
+
+    <p class="note">Important: Agar aap ek hi URL bahut baar open karenge toh browser/OS throttle ya popup-block kar sakta hai. YouTube jaise services repeatedly open karne par rate-limits, autoplay rules ya background-play restrictions ho sakti hain.</p>
+
+    <hr style="margin:16px 0" />
+    <p class="small"><strong>How it works (technical):</strong> Button press ek user gesture hai — tab loop ke andar <code>window.open()</code> call kiye jaate hain. Agar multiple URLs diye gaye hain, har ek ko ek tab mein khola jayega. Agar sirf single URL diya hai, woh count ke hisaab se repeat hoga.</p>
+  </div>
+
+  <script>
+    function normalizeUrl(u){
+      if(!u) return null;
+      u = u.trim();
+      if(!u) return null;
+      try{ new URL(u); return u; }catch(e){
+        // try adding https://
+        try{ new URL('https://' + u); return 'https://' + u; }catch(e){ return null; }
+      }
+    }
+
+    document.getElementById('openBtn').addEventListener('click', function(){
+      const single = document.getElementById('singleUrl').value;
+      const listRaw = document.getElementById('listUrls').value;
+      const count = Math.max(1, parseInt(document.getElementById('count').value||1));
+      const delay = Math.max(0, parseInt(document.getElementById('delay').value||0));
+      const newWindow = document.getElementById('useNewWindow').checked;
+
+      // Build array of URLs
+      let urls = [];
+      if(listRaw && listRaw.trim()){ 
+        urls = listRaw.split('\n').map(s=>s.trim()).filter(Boolean).map(normalizeUrl).filter(Boolean);
+      }
+      if(urls.length === 0 && single && single.trim()){
+        const n = normalizeUrl(single);
+        if(n) for(let i=0;i<count;i++) urls.push(n);
+      }
+
+      if(urls.length === 0){ alert('Koi valid URL nahi mila. Single URL ya multiple URLs daaliye.'); return; }
+
+      // Limit to a reasonable maximum to avoid abuse and to reduce popup blocking
+      const MAX = 30;
+      if(urls.length > MAX){ if(!confirm('Aap ' + urls.length + ' tabs kholne ja rahe hain. Continue? (max recommended ' + MAX + ')')) return; }
+
+      // Open tabs — use user gesture (this click)
+      urls.forEach((u, i) => {
+        const openFn = () => {
+          try{
+            // Use a unique name per open to ensure new tab each time
+            const name = 'tab_' + Date.now() + '_' + Math.floor(Math.random()*1e6) + '_' + i;
+            window.open(u, newWindow ? '_blank' : name);
+          }catch(e){ console.error('open failed', e); }
+        };
+        if(delay > 0){ setTimeout(openFn, delay * i); } else { openFn(); }
+      });
+    });
+  </script>
+</body>
+</html>
